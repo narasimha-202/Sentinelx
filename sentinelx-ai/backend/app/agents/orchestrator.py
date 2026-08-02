@@ -1,32 +1,4 @@
-"""
-Orchestrator: runs the multi-agent pipeline in the correct order and
-assembles the final IncidentReport.
-
-Pipeline:
-  1. DetectionAgent      (image -> disaster type)
-  2. SeverityAgent        (detection + image -> severity)
-  3. RescueAgent          (detection + severity -> action plan)      \
-  4. MapsService          (location -> nearby services)                > run concurrently
-  5. TranslationAgent     (detection + severity + rescue -> guidance) /
-  6. PDFService           (assemble final report PDF)
-"""
-import asyncio
-import logging
-from datetime import datetime
-from typing import Optional, List
-
-from app.agents.detection_agent import run_detection
-from app.agents.severity_agent import run_severity
-from app.agents.rescue_agent import run_rescue_plan
-from app.agents.translation_agent import run_translation
-from app.services.maps_service import find_nearby_services
-from app.services.pdf_service import generate_incident_pdf
-from app.services import firebase_service as fb
-from app.models.schemas import IncidentReport, IncidentStatus, GeoPoint
-
-logger = logging.getLogger("sentinelx.orchestrator")
-
-
+# inside orchestrator.py, keep imports as existing and replace run_pipeline body with the enhanced version
 async def run_pipeline(
     incident_id: str,
     image_bytes: bytes,
@@ -48,6 +20,18 @@ async def run_pipeline(
     try:
         # Step 1: Detection (must complete first — everything depends on it)
         detection = await run_detection(image_bytes, mime_type, reporter_note)
+
+        # Log explainability info for observability
+        try:
+            evid_count = len(getattr(detection, "evidence", []) or [])
+            obj_count = len(getattr(detection, "detected_objects", []) or [])
+            logger.info("Detection produced: disaster=%s confidence=%.2f evidence=%d objects=%d",
+                        detection.disaster_type.value if hasattr(detection.disaster_type, "value") else detection.disaster_type,
+                        float(getattr(detection, "confidence", 0.0)),
+                        evid_count,
+                        obj_count)
+        except Exception:
+            logger.debug("Couldn't log detection explainability counts", exc_info=True)
 
         # Step 2: Severity (depends on detection)
         severity = await run_severity(detection, image_bytes, mime_type)
@@ -91,7 +75,3 @@ async def run_pipeline(
         logger.exception("Pipeline failed for incident %s", incident_id)
         fb.save_incident(incident_id, {"status": IncidentStatus.FAILED.value, "error": str(e)})
         raise
-
-
-async def _empty_services():
-    return []
