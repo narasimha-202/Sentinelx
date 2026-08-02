@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { FileDown, MapPin, Users, Building2, Languages, Loader2 } from 'lucide-react'
 import { getIncident, reportPdfUrl } from '../services/api.js'
 import SeverityBadge from '../components/SeverityBadge.jsx'
+import RiskCard from '../components/RiskCard.jsx'
 
 export default function IncidentDetail() {
   const { id } = useParams()
@@ -23,7 +24,6 @@ export default function IncidentDetail() {
   }
 
   const { detection, severity, rescue_plan, nearby_services, guidance, address, location } = report
-  const explain = report.explainability || null
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
@@ -65,151 +65,85 @@ export default function IncidentDetail() {
 
       {/* NEW: Explainability Card */}
       <Section title="Explainability & Evidence">
-        {explain ? (
-          <>
-            {explain.reasoning && (
-              <div className="mb-4">
-                <p className="text-sm font-medium text-slate-700 mb-1">Reasoning</p>
-                <p className="text-slate-700 text-sm whitespace-pre-line">{explain.reasoning}</p>
-              </div>
-            )}
+        {/* Confidence breakdown */}
+        {detection.confidence_breakdown && Object.keys(detection.confidence_breakdown).length > 0 && (
+          <div className="mb-4">
+            <p className="text-sm font-medium text-slate-700 mb-2">Confidence breakdown</p>
+            <div className="space-y-2">
+              {Object.entries(detection.confidence_breakdown).map(([k, v]) => (
+                <div key={k} className="flex items-center gap-3 text-sm">
+                  <div className="w-28 text-xs text-slate-500">{k.replace('_', ' ').toUpperCase()}</div>
+                  <div className="flex-1 bg-slate-100 rounded-full h-3 overflow-hidden">
+                    <div className="bg-sentinel-500 h-3" style={{ width: `${Math.round(v * 100)}%` }} />
+                  </div>
+                  <div className="w-12 text-right text-xs text-slate-500">{Math.round(v * 100)}%</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
-            {explain.confidence_breakdown && Object.keys(explain.confidence_breakdown).length > 0 && (
-              <div className="mb-4">
-                <p className="text-sm font-medium text-slate-700 mb-2">Confidence breakdown</p>
-                <div className="space-y-2">
-                  {Object.entries(explain.confidence_breakdown).map(([k, v]) => (
-                    <div key={k} className="flex items-center gap-3 text-sm">
-                      <div className="w-28 text-xs text-slate-500">{k.replace('_', ' ').toUpperCase()}</div>
-                      <div className="flex-1 bg-slate-100 rounded-full h-3 overflow-hidden">
-                        <div className="bg-sentinel-500 h-3" style={{ width: `${Math.round(v * 100)}%` }} />
-                      </div>
-                      <div className="w-12 text-right text-xs text-slate-500">{Math.round(v * 100)}%</div>
+        {/* Alternative probabilities */}
+        {detection.alternative_disaster_probabilities?.length > 0 && (
+          <div className="mb-4">
+            <p className="text-sm font-medium text-slate-700 mb-2">Alternative probabilities</p>
+            <div className="flex flex-wrap gap-2">
+              {detection.alternative_disaster_probabilities.map((a, i) => (
+                <span key={i} className="text-xs bg-slate-50 border border-slate-100 px-2 py-1 rounded">
+                  {a.disaster_type.replace('_', ' ').toUpperCase()}: {Math.round(a.probability * 100)}%
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Reasoning */}
+        {detection.reasoning && (
+          <div className="mb-4">
+            <p className="text-sm font-medium text-slate-700 mb-1">Reasoning</p>
+            <p className="text-slate-700 text-sm whitespace-pre-line">{detection.reasoning}</p>
+          </div>
+        )}
+
+        {/* Evidence list */}
+        {detection.evidence?.length > 0 && (
+          <div className="mb-4">
+            <p className="text-sm font-medium text-slate-700 mb-2">Evidence items</p>
+            <div className="space-y-2">
+              {detection.evidence.map((e, i) => (
+                <div key={i} className="border rounded-lg p-3 bg-white text-sm">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <p className="font-medium text-slate-700">{e.label || (e.snippet ? e.snippet.slice(0, 60) : 'Evidence')}</p>
+                      {e.snippet && <p className="text-slate-500 text-xs mt-1">{e.snippet}</p>}
+                      {e.source && <p className="text-xs text-slate-400 mt-1">Source: {e.source}</p>}
                     </div>
-                  ))}
+                    {typeof e.score === 'number' && (
+                      <div className="text-xs text-slate-500">{Math.round(e.score * 100)}%</div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
+              ))}
+            </div>
+          </div>
+        )}
 
-            {explain.detected_visual_features?.length > 0 && (
-              <div className="mb-4">
-                <p className="text-sm font-medium text-slate-700 mb-2">Detected visual features</p>
-                <div className="space-y-2">
-                  {explain.detected_visual_features.map((f, i) => (
-                    <div key={i} className="border rounded-lg p-3 bg-white text-sm">
-                      <p className="font-medium text-slate-700">{f.name}</p>
-                      {f.description && <p className="text-slate-500 text-xs mt-1">{f.description}</p>}
-                      {typeof f.confidence === 'number' && (
-                        <div className="text-xs text-slate-500 mt-1">{Math.round(f.confidence * 100)}%</div>
-                      )}
-                    </div>
-                  ))}
+        {/* Detected objects */}
+        {detection.detected_objects?.length > 0 && (
+          <div>
+            <p className="text-sm font-medium text-slate-700 mb-2">Detected objects</p>
+            <div className="grid grid-cols-2 gap-3">
+              {detection.detected_objects.map((o, i) => (
+                <div key={i} className="border rounded-lg p-3 bg-white text-sm flex items-center justify-between">
+                  <div>
+                    <p className="font-medium text-slate-700">{o.label}</p>
+                    <p className="text-xs text-slate-400">Confidence: {Math.round((o.confidence || 0) * 100)}%</p>
+                    {o.bbox && <p className="text-xs text-slate-400">BBox: {o.bbox.x},{o.bbox.y},{o.bbox.w},{o.bbox.h}</p>}
+                  </div>
                 </div>
-              </div>
-            )}
-
-            {/* Optionally still show raw evidence if present in detection.evidence */}
-            {detection.evidence?.length > 0 && (
-              <div className="mb-4">
-                <p className="text-sm font-medium text-slate-700 mb-2">Evidence items</p>
-                <div className="space-y-2">
-                  {detection.evidence.map((e, i) => (
-                    <div key={i} className="border rounded-lg p-3 bg-white text-sm">
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <p className="font-medium text-slate-700">{e.label || (e.snippet ? e.snippet.slice(0, 60) : 'Evidence')}</p>
-                          {e.snippet && <p className="text-slate-500 text-xs mt-1">{e.snippet}</p>}
-                          {e.source && <p className="text-xs text-slate-400 mt-1">Source: {e.source}</p>}
-                        </div>
-                        {typeof e.score === 'number' && (
-                          <div className="text-xs text-slate-500">{Math.round(e.score * 100)}%</div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </>
-        ) : (
-          <>
-            {/* existing confidence_breakdown, alternative probabilities, reasoning, evidence, detected_objects */}
-            {detection.confidence_breakdown && Object.keys(detection.confidence_breakdown).length > 0 && (
-              <div className="mb-4">
-                <p className="text-sm font-medium text-slate-700 mb-2">Confidence breakdown</p>
-                <div className="space-y-2">
-                  {Object.entries(detection.confidence_breakdown).map(([k, v]) => (
-                    <div key={k} className="flex items-center gap-3 text-sm">
-                      <div className="w-28 text-xs text-slate-500">{k.replace('_', ' ').toUpperCase()}</div>
-                      <div className="flex-1 bg-slate-100 rounded-full h-3 overflow-hidden">
-                        <div className="bg-sentinel-500 h-3" style={{ width: `${Math.round(v * 100)}%` }} />
-                      </div>
-                      <div className="w-12 text-right text-xs text-slate-500">{Math.round(v * 100)}%</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {detection.alternative_disaster_probabilities?.length > 0 && (
-              <div className="mb-4">
-                <p className="text-sm font-medium text-slate-700 mb-2">Alternative probabilities</p>
-                <div className="flex flex-wrap gap-2">
-                  {detection.alternative_disaster_probabilities.map((a, i) => (
-                    <span key={i} className="text-xs bg-slate-50 border border-slate-100 px-2 py-1 rounded">
-                      {a.disaster_type.replace('_', ' ').toUpperCase()}: {Math.round(a.probability * 100)}%
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {detection.reasoning && (
-              <div className="mb-4">
-                <p className="text-sm font-medium text-slate-700 mb-1">Reasoning</p>
-                <p className="text-slate-700 text-sm whitespace-pre-line">{detection.reasoning}</p>
-              </div>
-            )}
-
-            {detection.evidence?.length > 0 && (
-              <div className="mb-4">
-                <p className="text-sm font-medium text-slate-700 mb-2">Evidence items</p>
-                <div className="space-y-2">
-                  {detection.evidence.map((e, i) => (
-                    <div key={i} className="border rounded-lg p-3 bg-white text-sm">
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <p className="font-medium text-slate-700">{e.label || (e.snippet ? e.snippet.slice(0, 60) : 'Evidence')}</p>
-                          {e.snippet && <p className="text-slate-500 text-xs mt-1">{e.snippet}</p>}
-                          {e.source && <p className="text-xs text-slate-400 mt-1">Source: {e.source}</p>}
-                        </div>
-                        {typeof e.score === 'number' && (
-                          <div className="text-xs text-slate-500">{Math.round(e.score * 100)}%</div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {detection.detected_objects?.length > 0 && (
-              <div>
-                <p className="text-sm font-medium text-slate-700 mb-2">Detected objects</p>
-                <div className="grid grid-cols-2 gap-3">
-                  {detection.detected_objects.map((o, i) => (
-                    <div key={i} className="border rounded-lg p-3 bg-white text-sm flex items-center justify-between">
-                      <div>
-                        <p className="font-medium text-slate-700">{o.label}</p>
-                        <p className="text-xs text-slate-400">Confidence: {Math.round((o.confidence || 0) * 100)}%</p>
-                        {o.bbox && <p className="text-xs text-slate-400">BBox: {o.bbox.x},{o.bbox.y},{o.bbox.w},{o.bbox.h}</p>}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </>
+              ))}
+            </div>
+          </div>
         )}
       </Section>
 
@@ -231,6 +165,50 @@ export default function IncidentDetail() {
             </div>
           </div>
         </div>
+      </Section>
+
+      {/* NEW: Risk Forecast */}
+      <Section title="Risk Forecast">
+        {report.risk_prediction ? (
+          <>
+            <p className="text-sm text-slate-500">Overall confidence: {Math.round((report.risk_prediction.overall_confidence || 0) * 100)}%</p>
+
+            {/* Short-term forecasts */}
+            {(report.risk_prediction.short_term || []).length > 0 && (
+              <div className="grid grid-cols-1 gap-3 mt-3">
+                {report.risk_prediction.short_term.map((f, i) => (
+                  <RiskCard key={i} forecast={f} />
+                ))}
+              </div>
+            )}
+
+            {/* Medium-term forecasts */}
+            {(report.risk_prediction.medium_term || []).length > 0 && (
+              <div className="mt-3">
+                <p className="text-sm font-medium text-slate-700 mb-2">Medium-term</p>
+                <div className="grid grid-cols-1 gap-3">
+                  {report.risk_prediction.medium_term.map((f, i) => (
+                    <RiskCard key={i} forecast={f} />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Recommended actions */}
+            {report.risk_prediction.recommended_actions?.length > 0 && (
+              <div className="mt-3">
+                <p className="font-medium text-slate-700">Recommended actions</p>
+                <ul className="list-disc list-inside text-sm text-slate-500 mt-2">
+                  {report.risk_prediction.recommended_actions.map((a, i) => (
+                    <li key={i}>{a}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </>
+        ) : (
+          <p className="text-slate-400 text-sm">No short-term risk predictions available.</p>
+        )}
       </Section>
 
       <Section title="Rescue Plan">
