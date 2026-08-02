@@ -36,12 +36,40 @@ class GeoPoint(BaseModel):
     lng: float
 
 
+class EvidenceItem(BaseModel):
+    # A piece of evidence the vision model used to support its decision.
+    label: Optional[str] = None
+    score: Optional[float] = None
+    source: Optional[str] = None  # e.g. "vision_model", "text_prompt"
+    snippet: Optional[str] = None  # short textual justification
+    image_region: Optional[Dict[str, int]] = None  # bbox: {x,y,w,h}
+
+
+class DetectedObject(BaseModel):
+    label: str
+    confidence: float = Field(ge=0, le=1)
+    bbox: Optional[Dict[str, int]] = None  # {x,y,w,h}
+
+
+class AlternativeProbability(BaseModel):
+    disaster_type: DisasterType
+    probability: float = Field(ge=0, le=1)
+
+
 class DetectionResult(BaseModel):
+    # Keep original fields for backward compatibility
     disaster_type: DisasterType
     confidence: float = Field(ge=0, le=1)
     description: str
-    visible_hazards: List[str] = []
+    visible_hazards: List[str] = Field(default_factory=list)
     affected_area_estimate: Optional[str] = None
+
+    # New explainability fields
+    evidence: List[EvidenceItem] = Field(default_factory=list)
+    detected_objects: List[DetectedObject] = Field(default_factory=list)
+    reasoning: Optional[str] = None
+    confidence_breakdown: Dict[str, float] = Field(default_factory=dict)
+    alternative_disaster_probabilities: List[AlternativeProbability] = Field(default_factory=list)
 
 
 class SeverityResult(BaseModel):
