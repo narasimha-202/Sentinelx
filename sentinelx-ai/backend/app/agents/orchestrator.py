@@ -60,6 +60,26 @@ async def run_pipeline(
             status=IncidentStatus.ANALYZED,
         )
 
+        # Build an aggregated explainability payload from detection if available.
+        try:
+            explainability_payload = {
+                "evidence": getattr(detection, "evidence", []) or [],
+                "confidence_breakdown": getattr(detection, "confidence_breakdown", {}) or {},
+                "detected_visual_features": getattr(detection, "detected_visual_features", []) or [],
+                "reasoning": getattr(detection, "reasoning", None),
+            }
+            has_explain = bool(
+                explainability_payload["evidence"]
+                or explainability_payload["confidence_breakdown"]
+                or explainability_payload["detected_visual_features"]
+                or explainability_payload["reasoning"]
+            )
+            if has_explain:
+                # Attach as raw dict — Pydantic will include it when serializing the report
+                report.explainability = explainability_payload
+        except Exception:
+            logger.debug("Could not attach explainability payload", exc_info=True)
+
         # Generate PDF report
         pdf_path = generate_incident_pdf(report)
         pdf_url = fb.upload_file(pdf_path, f"reports/{incident_id}.pdf")
