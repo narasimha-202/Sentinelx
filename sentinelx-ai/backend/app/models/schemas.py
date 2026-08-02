@@ -91,11 +91,21 @@ class DetectionResult(BaseModel):
 
 
 class SeverityResult(BaseModel):
+    # Legacy field (kept for backward compatibility)
     score: int = Field(ge=0, le=100)
     level: SeverityLevel
     reasoning: str
     estimated_people_at_risk: Optional[str] = None
     infrastructure_damage: Optional[str] = None
+
+    # New structured metrics (optional)
+    human_risk: Optional[int] = Field(default=None, ge=0, le=100)
+    infrastructure_risk: Optional[int] = Field(default=None, ge=0, le=100)
+    medical_risk: Optional[int] = Field(default=None, ge=0, le=100)
+    transport_risk: Optional[int] = Field(default=None, ge=0, le=100)
+    economic_loss_estimate: Optional[float] = None  # currency/estimate
+    electric_hazard_risk: Optional[int] = Field(default=None, ge=0, le=100)
+    overall_severity_score: Optional[int] = Field(default=None, ge=0, le=100)
 
 
 class RescueAction(BaseModel):
