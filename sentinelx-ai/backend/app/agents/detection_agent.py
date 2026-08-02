@@ -50,6 +50,7 @@ The JSON MUST include:
 }
 """
 
+
 async def run_detection(image_bytes: bytes, mime_type: str, reporter_note: str = "") -> DetectionResult:
     """
     Calls the underlying vision/text model to produce a detection JSON object,
@@ -145,6 +146,29 @@ async def run_detection(image_bytes: bytes, mime_type: str, reporter_note: str =
             if dtype in [e.value for e in DisasterType] and prob is not None:
                 alternative_disaster_probabilities.append({"disaster_type": dtype, "probability": max(0.0, min(1.0, prob))})
 
+    # Parse detected_visual_features (new)
+    dvf_raw = data.get("detected_visual_features") or []
+    detected_visual_features = []
+    if isinstance(dvf_raw, list):
+        for f in dvf_raw:
+            if not isinstance(f, dict):
+                continue
+            name = f.get("name") or f.get("label") or None
+            desc = f.get("description")
+            conf = None
+            if f.get("confidence") is not None:
+                try:
+                    conf = float(f.get("confidence"))
+                except (TypeError, ValueError):
+                    conf = None
+            image_region = f.get("image_region") or f.get("bbox")
+            detected_visual_features.append({
+                "name": name,
+                "description": desc,
+                "confidence": conf,
+                "image_region": image_region,
+            })
+
     reasoning = data.get("reasoning")
 
     normalized = {
@@ -158,6 +182,7 @@ async def run_detection(image_bytes: bytes, mime_type: str, reporter_note: str =
         "reasoning": reasoning,
         "confidence_breakdown": confidence_breakdown,
         "alternative_disaster_probabilities": alternative_disaster_probabilities,
+        "detected_visual_features": detected_visual_features,
     }
 
     # Pydantic model will validate and coerce as necessary
