@@ -47,6 +47,23 @@ The JSON MUST include:
     {"disaster_type": "flood", "probability": 0.7},
     {"disaster_type": "fire", "probability": 0.2}
   ]
+
+  // OPTIONAL PHASE-1 OBSERVATION FIELDS (include if visible/estimable):
+  // "disaster_category": "hydrological|meteorological|structural|other",
+  // "location_type": "urban|rural|coastal|bridge|road|other",
+  // "flood_depth_estimate_m": <float meters>,
+  // "fire_intensity": <0-100>,
+  // "smoke_density": <0-100>,
+  // "water_velocity_m_s": <float m/s>,
+  // "road_blockage_percentage": <0-100>,
+  // "visibility_m": <float meters>,
+  // "estimated_buildings_affected": <int>,
+  // "estimated_vehicles_affected": <int>,
+  // "estimated_people": <int>,
+  // "estimated_children": <int>,
+  // "estimated_elderly": <int>,
+  // "estimated_animals": <int>,
+  // "estimated_economic_loss": <float currency estimate>
 }
 """
 
@@ -57,7 +74,7 @@ async def run_detection(image_bytes: bytes, mime_type: str, reporter_note: str =
     then defensively normalizes it into the DetectionResult Pydantic model.
 
     Keeps backward compatibility: existing fields remain required exactly as
-    before; new explainability fields are optional.
+    before; new explainability and observation fields are optional.
     """
     prompt = (
         "Analyze this image for disaster indicators. "
@@ -169,6 +186,48 @@ async def run_detection(image_bytes: bytes, mime_type: str, reporter_note: str =
                 "image_region": image_region,
             })
 
+    # Parse Phase-1 observation fields (defensive/coercive)
+    disaster_category = data.get("disaster_category") or None
+    location_type = data.get("location_type") or None
+
+    def _as_float(v):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+
+    def _as_int(v):
+        try:
+            return int(v)
+        except (TypeError, ValueError):
+            return None
+
+    flood_depth_estimate_m = _as_float(data.get("flood_depth_estimate_m"))
+    fire_intensity = _as_float(data.get("fire_intensity"))
+    if fire_intensity is not None:
+        fire_intensity = max(0.0, min(100.0, fire_intensity))
+
+    smoke_density = _as_float(data.get("smoke_density"))
+    if smoke_density is not None:
+        smoke_density = max(0.0, min(100.0, smoke_density))
+
+    water_velocity_m_s = _as_float(data.get("water_velocity_m_s"))
+
+    road_blockage_percentage = _as_float(data.get("road_blockage_percentage"))
+    if road_blockage_percentage is not None:
+        road_blockage_percentage = max(0.0, min(100.0, road_blockage_percentage))
+
+    visibility_m = _as_float(data.get("visibility_m"))
+
+    estimated_buildings_affected = _as_int(data.get("estimated_buildings_affected"))
+    estimated_vehicles_affected = _as_int(data.get("estimated_vehicles_affected"))
+    estimated_people = _as_int(data.get("estimated_people"))
+    estimated_children = _as_int(data.get("estimated_children"))
+    estimated_elderly = _as_int(data.get("estimated_elderly"))
+    estimated_animals = _as_int(data.get("estimated_animals"))
+
+    estimated_economic_loss = _as_float(data.get("estimated_economic_loss"))
+
     reasoning = data.get("reasoning")
 
     normalized = {
@@ -183,6 +242,23 @@ async def run_detection(image_bytes: bytes, mime_type: str, reporter_note: str =
         "confidence_breakdown": confidence_breakdown,
         "alternative_disaster_probabilities": alternative_disaster_probabilities,
         "detected_visual_features": detected_visual_features,
+
+        # Phase-1 observation fields (optional)
+        "disaster_category": disaster_category,
+        "location_type": location_type,
+        "flood_depth_estimate_m": flood_depth_estimate_m,
+        "fire_intensity": fire_intensity,
+        "smoke_density": smoke_density,
+        "water_velocity_m_s": water_velocity_m_s,
+        "road_blockage_percentage": road_blockage_percentage,
+        "visibility_m": visibility_m,
+        "estimated_buildings_affected": estimated_buildings_affected,
+        "estimated_vehicles_affected": estimated_vehicles_affected,
+        "estimated_people": estimated_people,
+        "estimated_children": estimated_children,
+        "estimated_elderly": estimated_elderly,
+        "estimated_animals": estimated_animals,
+        "estimated_economic_loss": estimated_economic_loss,
     }
 
     # Pydantic model will validate and coerce as necessary
