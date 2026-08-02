@@ -1,3 +1,20 @@
+import asyncio
+from datetime import datetime
+from typing import Optional, List
+import logging
+
+from app.services import firebase_service as fb
+from app.agents.detection_agent import run_detection
+from app.agents.severity_agent import run_severity
+from app.agents.rescue_agent import run_rescue_plan
+from app.services.places_service import find_nearby_services, _empty_services
+from app.agents.translation_agent import run_translation
+from app.services.pdf_service import generate_incident_pdf
+from app.models.schemas import IncidentReport, GeoPoint, IncidentStatus, ExplainabilityResult
+from app.agents.risk_agent import run_risk_prediction
+
+logger = logging.getLogger("sentinelx.orchestrator")
+
 # inside orchestrator.py, keep imports as existing and replace run_pipeline body with the enhanced version
 async def run_pipeline(
     incident_id: str,
@@ -36,6 +53,9 @@ async def run_pipeline(
         # Step 2: Severity (depends on detection)
         severity = await run_severity(detection, image_bytes, mime_type)
 
+        # Start risk prediction (depends on detection+severity) — run concurrently with rescue/services
+        risk_task = run_risk_prediction(detection, severity, lat, lng, datetime.utcnow().isoformat())
+
         # Steps 3-5 are independent of each other — run concurrently
         rescue_task = run_rescue_plan(detection, severity)
         services_task = (
@@ -45,6 +65,15 @@ async def run_pipeline(
         rescue, services = await asyncio.gather(rescue_task, services_task)
 
         guidance = await run_translation(languages, detection, severity, rescue)
+
+        # Await risk prediction with a short timeout so pipeline remains responsive
+        risk_prediction = None
+        try:
+            risk_prediction = await asyncio.wait_for(risk_task, timeout=10)
+        except asyncio.TimeoutError:
+            logger.warning("Risk prediction timed out; proceeding without it")
+        except Exception:
+            logger.exception("Risk prediction failed; proceeding without it")
 
         report = IncidentReport(
             incident_id=incident_id,
@@ -58,6 +87,7 @@ async def run_pipeline(
             reporter_note=reporter_note,
             created_at=datetime.utcnow(),
             status=IncidentStatus.ANALYZED,
+            risk_prediction=risk_prediction,
         )
 
         # Build an aggregated explainability payload from detection if available.
@@ -77,8 +107,6 @@ async def run_pipeline(
             if has_explain:
                 # Validate/convert into ExplainabilityResult model when possible
                 try:
-                    from app.models.schemas import ExplainabilityResult
-
                     report.explainability = ExplainabilityResult(**explainability_payload)
                 except Exception:
                     logger.debug("Explainability payload validation failed — attaching raw dict", exc_info=True)
