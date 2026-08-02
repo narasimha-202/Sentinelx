@@ -75,8 +75,14 @@ async def run_pipeline(
                 or explainability_payload["reasoning"]
             )
             if has_explain:
-                # Attach as raw dict — Pydantic will include it when serializing the report
-                report.explainability = explainability_payload
+                # Validate/convert into ExplainabilityResult model when possible
+                try:
+                    from app.models.schemas import ExplainabilityResult
+
+                    report.explainability = ExplainabilityResult(**explainability_payload)
+                except Exception:
+                    logger.debug("Explainability payload validation failed — attaching raw dict", exc_info=True)
+                    report.explainability = explainability_payload
         except Exception:
             logger.debug("Could not attach explainability payload", exc_info=True)
 
