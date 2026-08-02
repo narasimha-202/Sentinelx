@@ -51,9 +51,24 @@ class DetectedObject(BaseModel):
     bbox: Optional[Dict[str, int]] = None  # {x,y,w,h}
 
 
+class DetectedVisualFeature(BaseModel):
+    # A higher-level visual feature (e.g. "waterline on building facade")
+    name: str
+    description: Optional[str] = None
+    confidence: Optional[float] = Field(ge=0, le=1)
+    image_region: Optional[Dict[str, int]] = None
+
+
 class AlternativeProbability(BaseModel):
     disaster_type: DisasterType
     probability: float = Field(ge=0, le=1)
+
+
+class ExplainabilityResult(BaseModel):
+    evidence: List[EvidenceItem] = Field(default_factory=list)
+    confidence_breakdown: Dict[str, float] = Field(default_factory=dict)
+    detected_visual_features: List[DetectedVisualFeature] = Field(default_factory=list)
+    reasoning: Optional[str] = None
 
 
 class DetectionResult(BaseModel):
@@ -70,6 +85,9 @@ class DetectionResult(BaseModel):
     reasoning: Optional[str] = None
     confidence_breakdown: Dict[str, float] = Field(default_factory=dict)
     alternative_disaster_probabilities: List[AlternativeProbability] = Field(default_factory=list)
+
+    # New: higher-level detected visual features for UI cards
+    detected_visual_features: List[DetectedVisualFeature] = Field(default_factory=list)
 
 
 class SeverityResult(BaseModel):
@@ -122,6 +140,9 @@ class IncidentReport(BaseModel):
     created_at: datetime
     status: IncidentStatus
     pdf_url: Optional[str] = None
+
+    # Optional aggregated explainability payload produced by a dedicated explainability agent
+    explainability: Optional[ExplainabilityResult] = None
 
 
 class IncidentSummary(BaseModel):
