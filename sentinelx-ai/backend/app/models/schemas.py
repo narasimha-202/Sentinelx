@@ -91,7 +91,6 @@ class DetectionResult(BaseModel):
 
 
 class SeverityResult(BaseModel):
-    # Legacy field (kept for backward compatibility)
     score: int = Field(ge=0, le=100)
     level: SeverityLevel
     reasoning: str
@@ -106,6 +105,23 @@ class SeverityResult(BaseModel):
     economic_loss_estimate: Optional[float] = None  # currency/estimate
     electric_hazard_risk: Optional[int] = Field(default=None, ge=0, le=100)
     overall_severity_score: Optional[int] = Field(default=None, ge=0, le=100)
+
+
+class RiskForecast(BaseModel):
+    horizon_hours: int
+    probability_increase: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    expected_severity: Optional[int] = Field(default=None, ge=0, le=100)
+    expected_people_at_risk_change: Optional[str] = None
+    key_drivers: List[str] = Field(default_factory=list)
+    confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+
+
+class RiskPrediction(BaseModel):
+    overall_confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    short_term: List[RiskForecast] = Field(default_factory=list)
+    medium_term: List[RiskForecast] = Field(default_factory=list)
+    recommended_actions: List[str] = Field(default_factory=list)
+    provenance: Optional[Dict[str, str]] = None
 
 
 class RescueAction(BaseModel):
@@ -153,6 +169,9 @@ class IncidentReport(BaseModel):
 
     # Optional aggregated explainability payload produced by a dedicated explainability agent
     explainability: Optional[ExplainabilityResult] = None
+
+    # Optional aggregated risk prediction produced by the RiskPrediction agent
+    risk_prediction: Optional[RiskPrediction] = None
 
 
 class IncidentSummary(BaseModel):
