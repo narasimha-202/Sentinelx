@@ -1,0 +1,128 @@
+from pydantic import BaseModel, Field
+from typing import Optional, List, Dict, Any
+from datetime import datetime
+from enum import Enum
+
+
+class DisasterType(str, Enum):
+    FLOOD = "flood"
+    FIRE = "fire"
+    EARTHQUAKE = "earthquake"
+    ACCIDENT = "accident"
+    LANDSLIDE = "landslide"
+    STORM = "storm"
+    BUILDING_COLLAPSE = "building_collapse"
+    UNKNOWN = "unknown"
+
+
+class SeverityLevel(str, Enum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
+class IncidentStatus(str, Enum):
+    NEW = "new"
+    ANALYZING = "analyzing"
+    ANALYZED = "analyzed"
+    DISPATCHED = "dispatched"
+    RESOLVED = "resolved"
+    FAILED = "failed"
+
+
+class GeoPoint(BaseModel):
+    lat: float
+    lng: float
+
+
+class DetectionResult(BaseModel):
+    disaster_type: DisasterType
+    confidence: float = Field(ge=0, le=1)
+    description: str
+    visible_hazards: List[str] = []
+    affected_area_estimate: Optional[str] = None
+
+
+class SeverityResult(BaseModel):
+    score: int = Field(ge=0, le=100)
+    level: SeverityLevel
+    reasoning: str
+    estimated_people_at_risk: Optional[str] = None
+    infrastructure_damage: Optional[str] = None
+
+
+class RescueAction(BaseModel):
+    priority: int
+    action: str
+    responsible_party: str  # e.g. "Fire Dept", "Medical", "Civil Defense"
+    timeframe: str  # e.g. "Immediate", "Within 1 hour"
+
+
+class RescuePlan(BaseModel):
+    actions: List[RescueAction]
+    resources_needed: List[str]
+    evacuation_recommended: bool
+    evacuation_notes: Optional[str] = None
+
+
+class NearbyService(BaseModel):
+    name: str
+    type: str  # hospital, shelter, fire_station, police
+    address: str
+    location: GeoPoint
+    distance_km: Optional[float] = None
+    phone: Optional[str] = None
+
+
+class MultilingualGuidance(BaseModel):
+    language_code: str
+    language_name: str
+    instructions: str
+
+
+class IncidentReport(BaseModel):
+    incident_id: str
+    detection: DetectionResult
+    severity: SeverityResult
+    rescue_plan: RescuePlan
+    nearby_services: List[NearbyService]
+    guidance: List[MultilingualGuidance]
+    location: Optional[GeoPoint] = None
+    address: Optional[str] = None
+    reporter_note: Optional[str] = None
+    created_at: datetime
+    status: IncidentStatus
+    pdf_url: Optional[str] = None
+
+
+class IncidentSummary(BaseModel):
+    incident_id: str
+    disaster_type: DisasterType
+    severity_level: SeverityLevel
+    status: IncidentStatus
+    created_at: datetime
+    location: Optional[GeoPoint] = None
+    address: Optional[str] = None
+
+
+class AnalyzeRequest(BaseModel):
+    reporter_note: Optional[str] = None
+    lat: Optional[float] = None
+    lng: Optional[float] = None
+    address: Optional[str] = None
+    languages: List[str] = ["en"]
+
+
+class IncidentStatusResponse(BaseModel):
+    incident_id: str
+    status: IncidentStatus
+    error: Optional[str] = None
+
+
+class DashboardStats(BaseModel):
+    total_incidents: int
+    by_severity: Dict[str, int]
+    by_type: Dict[str, int]
+    by_status: Dict[str, int]
+    recent: List[IncidentSummary]

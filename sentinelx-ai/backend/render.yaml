@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: sentinelx-backend
+    env: docker
+    plan: free
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: FIREBASE_STORAGE_BUCKET
+        sync: false
+      - key: GOOGLE_MAPS_API_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        value: https://your-frontend.vercel.app
+      - key: ENV
+        value: production
