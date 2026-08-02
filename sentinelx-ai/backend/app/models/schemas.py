@@ -89,6 +89,27 @@ class DetectionResult(BaseModel):
     # New: higher-level detected visual features for UI cards
     detected_visual_features: List[DetectedVisualFeature] = Field(default_factory=list)
 
+    # --- Phase 1 additional optional observation fields ---
+    # New optional structured fields for richer UI and downstream agents
+    disaster_category: Optional[str] = None           # e.g., "hydrological", "meteorological", "structural"
+    location_type: Optional[str] = None               # e.g., "urban", "rural", "coastal", "bridge", "road"
+
+    flood_depth_estimate_m: Optional[float] = None    # meters
+    fire_intensity: Optional[float] = Field(default=None, ge=0, le=100)  # relative 0-100
+    smoke_density: Optional[float] = Field(default=None, ge=0, le=100)   # relative 0-100
+    water_velocity_m_s: Optional[float] = None        # meters/second
+    road_blockage_percentage: Optional[float] = Field(default=None, ge=0, le=100)
+    visibility_m: Optional[float] = None
+
+    estimated_buildings_affected: Optional[int] = None
+    estimated_vehicles_affected: Optional[int] = None
+    estimated_people: Optional[int] = None
+    estimated_children: Optional[int] = None
+    estimated_elderly: Optional[int] = None
+    estimated_animals: Optional[int] = None
+
+    estimated_economic_loss: Optional[float] = None   # currency estimate
+
 
 class SeverityResult(BaseModel):
     score: int = Field(ge=0, le=100)
